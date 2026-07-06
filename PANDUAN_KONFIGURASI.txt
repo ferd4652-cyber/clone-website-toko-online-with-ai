@@ -1,0 +1,298 @@
+================================================================================
+  PANDUAN KONFIGURASI PROJECT — GUDANG KOMPUTER
+  Website Toko Online dengan AI
+================================================================================
+
+Dokumen ini menjelaskan langkah-langkah konfigurasi project secara lengkap,
+mulai dari prasyarat, setup backend (Laravel), setup frontend (Next.js),
+hingga konfigurasi layanan pihak ketiga (Midtrans, Biteship, Gemini AI, reCAPTCHA).
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  PERHATIAN PENTING
+  Panduan ini HANYA berlaku apabila Anda mendapatkan project dengan cara
+  melakukan CLONE dari repositori GitHub.
+
+  Jika Anda menerima project dalam bentuk file ZIP (misalnya kiriman dari
+  pengembang), JANGAN gunakan panduan ini. Gunakan file:
+    → PANDUAN_KONFIGURASI_DOSEN.txt
+  yang sudah disertakan di folder yang sama.
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+Struktur folder project:
+  /WebsiteTokoOnlineWithAI
+  ├── backend/          ← Laravel (PHP, API)
+  ├── frontend/         ← Next.js (React, UI)
+  └── test-jepara.json  ← File uji Biteship area
+
+================================================================================
+  BAGIAN 1 — PRASYARAT (WAJIB DIPASANG SEBELUM MULAI)
+================================================================================
+
+  Backend:
+  ─────────
+  • PHP             >= 8.2
+  • Composer        >= 2.x
+  • MySQL           >= 8.0  (atau MariaDB >= 10.6)
+  • Node.js         >= 18.x (untuk asset Vite Laravel, opsional)
+
+  Frontend:
+  ──────────
+  • Node.js         >= 18.x
+  • npm             >= 9.x  (atau yarn / pnpm)
+
+  Pastikan semua tools di atas sudah tersedia di PATH sistem Anda.
+  Cek dengan: php -v | composer -V | node -v | npm -v
+
+================================================================================
+  BAGIAN 2 — SETUP BACKEND (Laravel)
+================================================================================
+
+  Langkah 1: Masuk ke folder backend
+  ────────────────────────────────────
+    cd backend
+
+  Langkah 2: Install dependensi PHP
+  ────────────────────────────────────
+    composer install
+
+  Langkah 3: Salin file environment
+  ────────────────────────────────────
+    copy .env.example .env          ← Windows
+    cp .env.example .env            ← Linux / Mac
+
+  Langkah 4: Generate Application Key
+  ────────────────────────────────────
+    php artisan key:generate
+
+  Langkah 5: Konfigurasi file .env
+  ────────────────────────────────────
+  Buka file  backend/.env  dan sesuaikan nilai-nilai berikut:
+
+  [APP]
+    APP_NAME="Gudang Komputer"
+    APP_ENV=local               ← Ganti ke "production" jika deploy
+    APP_DEBUG=true              ← Ganti ke "false" jika deploy
+    APP_URL=http://localhost:8000
+
+  [DATABASE — MySQL lokal]
+    DB_CONNECTION=mysql
+    DB_HOST=127.0.0.1
+    DB_PORT=3306
+    DB_DATABASE=gudang_komputer  ← Buat database ini di MySQL terlebih dahulu
+    DB_USERNAME=root
+    DB_PASSWORD=                 ← Isi password MySQL Anda
+
+  [SANCTUM — CORS]
+    SANCTUM_STATEFUL_DOMAINS=localhost:3000
+    FRONTEND_URL=http://localhost:3000
+    ↑ Sesuaikan jika frontend berjalan di port/domain yang berbeda.
+
+  Langkah 6: Buat database MySQL
+  ────────────────────────────────────
+  Buka MySQL dan jalankan:
+    CREATE DATABASE gudang_komputer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+  Langkah 7: Jalankan migrasi & seeder
+  ────────────────────────────────────
+    php artisan migrate --seed
+
+  Langkah 8: Buat symbolic link storage
+  ────────────────────────────────────
+    php artisan storage:link
+
+  Langkah 9: Jalankan server backend
+  ────────────────────────────────────
+    php artisan serve
+    → Server berjalan di: http://localhost:8000
+
+================================================================================
+  BAGIAN 3 — SETUP FRONTEND (Next.js)
+================================================================================
+
+  Langkah 1: Masuk ke folder frontend
+  ────────────────────────────────────
+    cd frontend
+
+  Langkah 2: Install dependensi Node.js
+  ────────────────────────────────────
+    npm install
+
+  Langkah 3: Salin / buat file environment
+  ────────────────────────────────────
+  Buat file  frontend/.env.local  dengan isi:
+
+    NEXT_PUBLIC_API_URL=http://localhost:8000/api
+    NEXT_PUBLIC_MIDTRANS_CLIENT_KEY=<client_key_midtrans_anda>
+
+  Langkah 4: Jalankan server frontend
+  ────────────────────────────────────
+    npm run dev
+    → Aplikasi berjalan di: http://localhost:3000
+
+================================================================================
+  BAGIAN 4 — KONFIGURASI LAYANAN PIHAK KETIGA
+================================================================================
+
+  ── 4.1 MIDTRANS (Payment Gateway) ──────────────────────────────────────────
+
+  Midtrans digunakan untuk pemrosesan pembayaran (kartu kredit, GoPay, QRIS, dll).
+
+  Cara mendapatkan API Key:
+    1. Daftar / login di https://dashboard.midtrans.com
+    2. Pilih environment: Sandbox (untuk testing) atau Production
+    3. Masuk ke Settings → Access Keys
+    4. Salin Server Key dan Client Key
+
+  Tambahkan ke backend/.env:
+    MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxxxxxx
+    MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxx
+    MIDTRANS_IS_PRODUCTION=false      ← Ganti ke "true" jika production
+
+  Tambahkan ke frontend/.env.local:
+    NEXT_PUBLIC_MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxxxxxx
+
+  CATATAN: Prefix "SB-" menandakan Sandbox. Untuk production, key tidak
+  berawalan "SB-". Pastikan nilai MIDTRANS_IS_PRODUCTION konsisten.
+
+
+  ── 4.2 BITESHIP (Pengiriman / Ongkir) ──────────────────────────────────────
+
+  Biteship digunakan untuk kalkulasi ongkos kirim dan pembuatan order pengiriman.
+
+  Cara mendapatkan API Key:
+    1. Daftar / login di https://dashboard.biteship.com
+    2. Masuk ke menu Integrations → API Keys
+    3. Buat API Key baru (format: biteship_test.xxx untuk sandbox)
+
+  Cara mencari BITESHIP_ORIGIN_AREA_ID:
+    Panggil endpoint berikut dari Postman / browser (ganti query sesuai alamat toko):
+      GET http://localhost:8000/api/admin/shipping/areas?query=Jepara+Jawa+Tengah
+    Ambil nilai "area_id" dari respons JSON.
+    File test-jepara.json di root project dapat digunakan sebagai referensi.
+
+  Tambahkan ke backend/.env:
+    BITESHIP_API_KEY=biteship_test.xxxxxxxxxxxx
+    BITESHIP_API_URL=https://api.biteship.com
+    BITESHIP_ORIGIN_AREA_ID="IDNP10IDNC157IDND1009IDZ59411"   ← sesuaikan
+    BITESHIP_ORIGIN_CONTACT_NAME="Nama Toko Anda"
+    BITESHIP_ORIGIN_CONTACT_PHONE=08xxxxxxxxxx
+    BITESHIP_ORIGIN_ADDRESS="Alamat lengkap toko Anda"
+    BITESHIP_ORIGIN_LAT=-6.2088                               ← Latitude toko
+    BITESHIP_ORIGIN_LNG=106.8456                              ← Longitude toko
+    FREE_SHIPPING_THRESHOLD=500000                            ← Minimal belanja gratis ongkir (Rupiah)
+    BITESHIP_COURIERS=jne,jnt,sicepat,anteraja,ide,tiki,pos   ← Kurir yang aktif
+
+
+  ── 4.3 GEMINI AI (Fitur AI / Chatbot) ──────────────────────────────────────
+
+  Gemini digunakan untuk fitur berbasis kecerdasan buatan (rekomendasi produk, dll).
+
+  Cara mendapatkan API Key:
+    1. Kunjungi https://aistudio.google.com/app/apikey
+    2. Klik "Create API key"
+    3. Salin key yang dihasilkan
+
+  Tambahkan ke backend/.env:
+    GEMINI_API_KEY=AIzaxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    GEMINI_API_URL=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent
+
+  CATATAN: Pastikan model yang digunakan sesuai dengan yang tersedia di akun Anda.
+  Cek model terbaru di: https://ai.google.dev/gemini-api/docs/models
+
+
+  ── 4.4 GOOGLE reCAPTCHA v2 (Keamanan Form) ──────────────────────────────────
+
+  reCAPTCHA digunakan untuk mencegah spam/bot pada form login & registrasi.
+
+  Cara mendapatkan Key:
+    1. Kunjungi https://www.google.com/recaptcha/admin
+    2. Daftarkan domain Anda (gunakan "localhost" untuk development)
+    3. Pilih tipe: reCAPTCHA v2 → "I'm not a robot" Checkbox
+    4. Salin Site Key (untuk frontend) dan Secret Key (untuk backend)
+
+  Tambahkan ke backend/.env:
+    RECAPTCHA_SECRET_KEY=6Lexxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+  CATATAN PENTING:
+    Nilai berikut adalah TEST KEY Google yang SELALU lulus verifikasi:
+    Secret Key  : 6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
+    Site Key    : 6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI
+    Gunakan hanya untuk development. JANGAN pakai di production!
+
+
+  ── 4.5 EMAIL (Notifikasi Order) ─────────────────────────────────────────────
+
+  Saat ini email dikonfigurasi menggunakan driver "log" (email ditulis ke log file,
+  tidak benar-benar terkirim). Untuk mengirim email sungguhan:
+
+  Opsi A — SMTP biasa (Gmail, dll):
+    MAIL_MAILER=smtp
+    MAIL_HOST=smtp.gmail.com
+    MAIL_PORT=587
+    MAIL_USERNAME=emailanda@gmail.com
+    MAIL_PASSWORD=app_password_gmail_anda
+    MAIL_ENCRYPTION=tls
+    MAIL_FROM_ADDRESS=emailanda@gmail.com
+    MAIL_FROM_NAME="Gudang Komputer"
+
+  Opsi B — Tetap gunakan log (development only):
+    MAIL_MAILER=log
+    (tidak perlu konfigurasi tambahan)
+
+================================================================================
+  BAGIAN 5 — MENJALANKAN PROJECT SECARA BERSAMAAN
+================================================================================
+
+  Buka 2 terminal terpisah:
+
+  Terminal 1 (Backend):
+    cd backend
+    php artisan serve
+    → http://localhost:8000
+
+  Terminal 2 (Frontend):
+    cd frontend
+    npm run dev
+    → http://localhost:3000
+
+  Akses aplikasi di browser: http://localhost:3000
+
+================================================================================
+  BAGIAN 6 — TIPS & CATATAN PENTING
+================================================================================
+
+  • Setelah mengubah file .env backend, jalankan:
+      php artisan config:clear
+      php artisan cache:clear
+
+  • Jika ada error 419 (CSRF) atau CORS, pastikan:
+      SANCTUM_STATEFUL_DOMAINS dan FRONTEND_URL sudah benar di backend/.env
+
+  • Untuk deploy ke production:
+      - Ubah APP_ENV=production dan APP_DEBUG=false
+      - Ubah MIDTRANS_IS_PRODUCTION=true dan gunakan key production Midtrans
+      - Ganti BITESHIP_API_KEY dengan format biteship_live.xxx
+      - Daftarkan domain production di Google reCAPTCHA
+      - Konfigurasi MAIL_MAILER dengan SMTP yang valid
+
+  • File backend/.env TIDAK boleh di-commit ke Git (sudah ada di .gitignore).
+    Sampaikan konfigurasi ke anggota tim secara aman (gunakan password manager
+    atau secret management tool seperti Vault / AWS Secrets Manager).
+
+  • File test-jepara.json di root project berisi contoh data area Biteship
+    untuk keperluan pengujian pengiriman dari Jepara, Jawa Tengah.
+
+================================================================================
+  REFERENSI & LINK BERGUNA
+================================================================================
+
+  Laravel Docs      : https://laravel.com/docs
+  Next.js Docs      : https://nextjs.org/docs
+  Midtrans Docs     : https://docs.midtrans.com
+  Biteship Docs     : https://biteship.com/id/docs
+  Gemini AI Docs    : https://ai.google.dev/gemini-api/docs
+  Google reCAPTCHA  : https://www.google.com/recaptcha/admin
+
+================================================================================
+  Dokumen ini dibuat otomatis — terakhir diperbarui: 2026-07-05
+================================================================================

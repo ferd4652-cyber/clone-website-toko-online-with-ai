@@ -97,10 +97,14 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Orders Management
         Route::get('/orders', [OrderController::class, 'adminIndex']);
+        Route::get('/orders/export-pdf', [OrderController::class, 'adminExportPdf']);
         Route::put('/orders/{id}/status', [OrderController::class, 'updateStatus']);
         Route::post('/orders/{id}/retry-biteship', [OrderController::class, 'retryBiteship']);
         Route::get('/orders/{id}/tracking', [ShippingController::class, 'trackOrder']);
         Route::get('/orders/{id}/label', [ShippingController::class, 'downloadLabel']);
+
+        // Reports
+        Route::get('/report', [OrderController::class, 'adminReport']);
 
         // Shipping — Admin area search (to find origin area_id)
         Route::get('/shipping/areas', [ShippingController::class, 'adminSearchAreas']);

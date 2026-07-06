@@ -11,7 +11,8 @@ import {
   Users, 
   MessageSquare,
   LogOut,
-  Store
+  Store,
+  BarChart2
 } from 'lucide-react';
 import Cookies from 'js-cookie';
 
@@ -26,6 +27,7 @@ export default function AdminSidebar() {
   const navItems = [
     { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
     { name: 'Pesanan', href: '/admin/orders', icon: ShoppingCart },
+    { name: 'Laporan', href: '/admin/laporan', icon: BarChart2 },
     { name: 'Produk', href: '/admin/products', icon: Package },
     { name: 'Kategori', href: '/admin/categories', icon: Tags },
     { name: 'Brand', href: '/admin/brands', icon: Hash },
