@@ -226,14 +226,148 @@ class OrderController extends Controller
         }
     }
 
-    // Admin: list all orders
+    // Admin: list all orders with optional date filter & pagination
     public function adminIndex(Request $request): JsonResponse
     {
-        $orders = Order::with(['user', 'items.product'])
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+        $query = Order::with(['user', 'items.product'])
+            ->orderBy('created_at', 'desc');
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('payment_status')) {
+            $query->where('payment_status', $request->payment_status);
+        }
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                  ->orWhere('recipient_name', 'like', "%{$search}%");
+            });
+        }
+
+        $perPage = (int) $request->get('per_page', 15);
+        $orders = $query->paginate($perPage);
 
         return response()->json($orders);
+    }
+
+    // Admin: Export orders as PDF within a date range
+    public function adminExportPdf(Request $request)
+    {
+        $request->validate([
+            'date_from' => 'nullable|date',
+            'date_to'   => 'nullable|date',
+            'status'    => 'nullable|string',
+        ]);
+
+        $query = Order::with(['user', 'items.product'])
+            ->orderBy('created_at', 'desc');
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        $orders = $query->get();
+
+        $summary = [
+            'total_orders'   => $orders->count(),
+            'total_revenue'  => $orders->sum('total_price'),
+            'paid_orders'    => $orders->where('payment_status', 'paid')->count(),
+            'pending_orders' => $orders->where('status', 'pending')->count(),
+        ];
+
+        $dateFrom = $request->date_from ?? $orders->min('created_at');
+        $dateTo   = $request->date_to   ?? $orders->max('created_at');
+
+        $pdf = Pdf::loadView('orders-report', compact('orders', 'summary', 'dateFrom', 'dateTo'))
+            ->setPaper('a4', 'landscape');
+
+        $filename = 'laporan-pesanan-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
+    }
+
+    // Admin: Get report statistics
+    public function adminReport(Request $request): JsonResponse
+    {
+        $year = $request->get('year', now()->year);
+
+        // Overall stats
+        $totalOrders   = Order::count();
+        $totalRevenue  = Order::where('payment_status', 'paid')->sum('total_price');
+        $todayOrders   = Order::whereDate('created_at', today())->count();
+        $pendingOrders = Order::where('status', 'pending')->count();
+
+        // Status distribution
+        $statusDistribution = Order::selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->get()
+            ->mapWithKeys(fn($row) => [$row->status => $row->count]);
+
+        // Payment status distribution
+        $paymentDistribution = Order::selectRaw('payment_status, count(*) as count')
+            ->groupBy('payment_status')
+            ->get()
+            ->mapWithKeys(fn($row) => [$row->payment_status => $row->count]);
+
+        // Monthly revenue for selected year
+        $monthlyRevenue = Order::selectRaw('MONTH(created_at) as month, SUM(total_price) as revenue, COUNT(*) as orders')
+            ->whereYear('created_at', $year)
+            ->where('payment_status', 'paid')
+            ->groupBy(\Illuminate\Support\Facades\DB::raw('MONTH(created_at)'))
+            ->orderBy('month')
+            ->get()
+            ->keyBy('month');
+
+        $monthlyData = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $monthlyData[] = [
+                'month'   => $m,
+                'revenue' => isset($monthlyRevenue[$m]) ? (float) $monthlyRevenue[$m]->revenue : 0,
+                'orders'  => isset($monthlyRevenue[$m]) ? (int) $monthlyRevenue[$m]->orders : 0,
+            ];
+        }
+
+        // Top selling products
+        $topProducts = \App\Models\OrderItem::selectRaw('product_id, SUM(quantity) as total_qty, SUM(subtotal) as total_revenue')
+            ->with('product:id,name,image,price')
+            ->groupBy('product_id')
+            ->orderByDesc('total_qty')
+            ->limit(5)
+            ->get();
+
+        // Recent orders
+        $recentOrders = Order::with('user:id,name,email')
+            ->orderByDesc('created_at')
+            ->limit(5)
+            ->get(['id', 'order_number', 'recipient_name', 'total_price', 'status', 'payment_status', 'created_at']);
+
+        return response()->json([
+            'stats' => [
+                'total_orders'   => $totalOrders,
+                'total_revenue'  => (float) $totalRevenue,
+                'today_orders'   => $todayOrders,
+                'pending_orders' => $pendingOrders,
+            ],
+            'status_distribution'  => $statusDistribution,
+            'payment_distribution' => $paymentDistribution,
+            'monthly_data'         => $monthlyData,
+            'top_products'         => $topProducts,
+            'recent_orders'        => $recentOrders,
+            'year'                 => (int) $year,
+        ]);
     }
 
     /**
