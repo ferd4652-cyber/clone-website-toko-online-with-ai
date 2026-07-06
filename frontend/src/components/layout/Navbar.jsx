@@ -3,13 +3,14 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, X, ShoppingCart, User, Cpu, Search, ChevronDown, Bot } from 'lucide-react';
+import { Menu, X, ShoppingCart, User, Cpu, Search, ChevronDown, Bot, LayoutDashboard } from 'lucide-react';
 import Cookies from 'js-cookie';
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [token, setToken] = useState(null);
+  const [userRole, setUserRole] = useState(null);
   const [cartCount, setCartCount] = useState(0);
   const pathname = usePathname();
 
@@ -19,25 +20,29 @@ export default function Navbar() {
     const handleScroll = () => setIsScrolled(window.scrollY > 10);
     window.addEventListener('scroll', handleScroll);
 
-    const fetchCartCount = async () => {
+    const fetchUserData = async () => {
       if (!currentToken) return;
       try {
         const { default: api } = await import('@/lib/api');
-        const res = await api.get('/cart');
-        setCartCount(res.data.count || 0);
+        const [cartRes, meRes] = await Promise.all([
+          api.get('/cart'),
+          api.get('/me'),
+        ]);
+        setCartCount(cartRes.data.count || 0);
+        setUserRole(meRes.data.role || null);
       } catch (error) {
         console.error(error);
       }
     };
 
-    fetchCartCount();
+    fetchUserData();
 
     // Listen to custom event to update cart
-    window.addEventListener('cart_updated', fetchCartCount);
+    window.addEventListener('cart_updated', fetchUserData);
 
     return () => {
       window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('cart_updated', fetchCartCount);
+      window.removeEventListener('cart_updated', fetchUserData);
     };
   }, []);
 
@@ -97,6 +102,16 @@ export default function Navbar() {
 
             {/* Desktop Right */}
             <div className="hidden md:flex items-center gap-3 shrink-0">
+              {userRole === 'admin' && (
+                <Link
+                  href="/admin"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white bg-primary hover:bg-primary/90 transition-colors shadow-sm"
+                  title="Admin Dashboard"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5" />
+                  Dashboard
+                </Link>
+              )}
               <Link href="/cart" className="relative p-2 text-text-muted hover:text-primary transition-colors rounded-lg hover:bg-primary-light">
                 <ShoppingCart className="w-5 h-5" />
                 {cartCount > 0 && (
@@ -155,6 +170,15 @@ export default function Navbar() {
               </Link>
               {token ? (
                 <>
+                  {userRole === 'admin' && (
+                    <Link
+                      href="/admin"
+                      className="px-4 py-3 rounded-lg text-sm font-bold text-primary bg-primary/5 hover:bg-primary/10 flex items-center gap-2 transition-colors"
+                      onClick={() => setIsOpen(false)}
+                    >
+                      <LayoutDashboard className="w-4 h-4" /> Admin Dashboard
+                    </Link>
+                  )}
                   <Link href="/profile" className="px-4 py-3 rounded-lg text-sm font-medium text-text-muted hover:bg-surface-lighter" onClick={() => setIsOpen(false)}>Profil Saya</Link>
                   <button onClick={handleLogout} className="px-4 py-3 rounded-lg text-sm font-medium text-red-500 hover:bg-red-50 text-left">Keluar</button>
                 </>
